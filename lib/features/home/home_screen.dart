@@ -1,15 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/utils/app_colors.dart';
-import '../../core/constants/app_constants.dart';
 import '../../core/services/weather_service.dart';
 import '../../core/services/government_schemes_service.dart';
 import '../../core/models/weather_model.dart';
 import '../../core/models/government_scheme.dart';
 import '../../l10n/app_localizations.dart';
-import '../../widgets/weather_card.dart';
-import '../../widgets/feature_card.dart';
-import '../../widgets/quick_tips_card.dart';
 import '../../widgets/language_selector.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -21,19 +17,35 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   WeatherModel? _currentWeather;
   List<GovernmentSchemeModel> _featuredSchemes = [];
   bool _isLoadingWeather = false;
   bool _isLoadingSchemes = false;
   String? _weatherError;
-  String? _schemesError;
+  late AnimationController _animationController;
+  late Animation<double> _fadeAnimation;
 
   @override
   void initState() {
     super.initState();
+    _animationController = AnimationController(
+      duration: const Duration(milliseconds: 1200),
+      vsync: this,
+    );
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+    );
+
     _loadWeatherData();
     _loadFeaturedSchemes();
+    _animationController.forward();
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadWeatherData() async {
@@ -66,7 +78,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadFeaturedSchemes() async {
     setState(() {
       _isLoadingSchemes = true;
-      _schemesError = null;
     });
 
     try {
@@ -76,25 +87,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
       if (mounted) {
         setState(() {
-          _featuredSchemes = schemes;
+          _featuredSchemes = schemes.take(3).toList();
           _isLoadingSchemes = false;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _schemesError = e.toString();
           _isLoadingSchemes = false;
         });
       }
     }
-  }
-
-  Future<void> _refreshData() async {
-    await Future.wait([
-      _loadWeatherData(),
-      _loadFeaturedSchemes(),
-    ]);
   }
 
   @override
@@ -102,106 +105,146 @@ class _HomeScreenState extends State<HomeScreen> {
     final localizations = AppLocalizations.of(context)!;
 
     return Scaffold(
-      backgroundColor: AppColors.backgroundColor,
-      appBar: AppBar(
-        title: Text(
-          localizations.appName,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 22,
-          ),
-        ),
-        backgroundColor: AppColors.primaryColor,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        actions: [
-          // Language Selector
-          if (widget.onLanguageChanged != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: LanguageSelector(
-                onLanguageChanged: widget.onLanguageChanged!,
+      backgroundColor: const Color(0xFFF8FFFE),
+      body: CustomScrollView(
+        slivers: [
+          // Beautiful App Bar
+          SliverAppBar(
+            expandedHeight: 100,
+            floating: false,
+            pinned: true,
+            elevation: 0,
+            backgroundColor: Colors.transparent,
+            flexibleSpace: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF4CAF50), Color(0xFF8BC34A)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
               ),
             ),
+            title: FadeTransition(
+              opacity: _fadeAnimation,
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.agriculture,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    localizations.appName, // Using localization
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 22,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              if (widget.onLanguageChanged != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: LanguageSelector(
+                    onLanguageChanged: widget.onLanguageChanged!,
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: GestureDetector(
+                  onTap: () => _showProfileMenu(context),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: Colors.white.withOpacity(0.3),
+                        width: 2,
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.person,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
 
-          // Profile Icon
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: GestureDetector(
-              onTap: () => _showProfileMenu(context),
-              child: CircleAvatar(
-                backgroundColor: Colors.white.withOpacity(0.2),
-                radius: 18,
-                child: const Icon(
-                  Icons.person,
-                  color: Colors.white,
-                  size: 20,
+          // Content
+          SliverToBoxAdapter(
+            child: FadeTransition(
+              opacity: _fadeAnimation,
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Today's Weather
+                    _buildModernWeatherCard(localizations),
+
+                    const SizedBox(height: 32),
+
+                    // Smart Farming Tools
+                    _buildModernSmartToolsSection(localizations),
+
+                    const SizedBox(height: 32),
+
+                    // Farm Equipments
+                    _buildModernEquipmentSection(localizations),
+
+                    const SizedBox(height: 32),
+
+                    // Government Schemes
+                    _buildModernSchemesSection(localizations),
+
+                    const SizedBox(height: 24),
+                  ],
                 ),
               ),
             ),
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _refreshData,
-        color: AppColors.primaryColor,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Welcome Section
-              _buildWelcomeSection(localizations),
-
-              const SizedBox(height: 20),
-
-              // Weather Card
-              _buildWeatherSection(localizations),
-
-              const SizedBox(height: 20),
-
-              // Quick Actions
-              _buildQuickActionsSection(localizations),
-
-              const SizedBox(height: 20),
-
-              // Feature Grid
-              _buildFeaturesSection(localizations),
-
-              const SizedBox(height: 20),
-
-              // Quick Tips
-              _buildQuickTipsSection(localizations),
-
-              const SizedBox(height: 20),
-
-              // Featured Government Schemes
-              _buildFeaturedSchemesSection(localizations),
-
-              const SizedBox(height: 20),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
-  Widget _buildWelcomeSection(AppLocalizations localizations) {
+  Widget _buildModernWeatherCard(AppLocalizations localizations) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
+        gradient: const LinearGradient(
           colors: [
-            AppColors.primaryColor.withOpacity(0.1),
-            AppColors.primaryColor.withOpacity(0.05),
+            Color(0xFF64B5F6),
+            Color(0xFF42A5F5),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.primaryColor.withOpacity(0.2)),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF42A5F5).withOpacity(0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -211,110 +254,32 @@ class _HomeScreenState extends State<HomeScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryColor.withOpacity(0.2),
+                  color: Colors.white.withOpacity(0.2),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(
+                child: const Icon(
                   Icons.wb_sunny,
-                  color: AppColors.primaryColor,
-                  size: 24,
+                  color: Colors.white,
+                  size: 16,
                 ),
               ),
               const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _getGreeting(),
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      localizations.welcomeMessage,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
-                      ),
-                    ),
-                  ],
+              Text(
+                localizations.todaysWeather, // Using localization
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            _getWelcomeSubtext(localizations),
-            style: TextStyle(
-              fontSize: 14,
-              color: AppColors.textSecondary,
-              height: 1.4,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWeatherSection(AppLocalizations localizations) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              localizations.todaysWeather,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            if (_isLoadingWeather)
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (_isLoadingWeather)
-          _buildLoadingCard()
-        else if (_weatherError != null)
-          _buildErrorCard(localizations.error, _weatherError!, _loadWeatherData)
-        else if (_currentWeather != null)
-          _buildWeatherCard(_currentWeather!)
-        else
-          _buildErrorCard(localizations.error, 'No weather data available',
-              _loadWeatherData),
-      ],
-    );
-  }
-
-  Widget _buildWeatherCard(WeatherModel weather) {
-    return Card(
-      elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(
-            colors: [
-              AppColors.infoColor.withOpacity(0.1),
-              AppColors.infoColor.withOpacity(0.05),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: Column(
-          children: [
+          const SizedBox(height: 20),
+          if (_isLoadingWeather)
+            const Center(
+              child: CircularProgressIndicator(color: Colors.white),
+            )
+          else
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -322,266 +287,116 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      weather.cityName,
+                      _currentWeather != null
+                          ? '${_currentWeather!.temperature.round()}°C'
+                          : '25°C',
                       style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 48,
+                        fontWeight: FontWeight.w300,
+                        color: Colors.white,
+                        height: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _currentWeather?.description ?? 'Partly Sunny',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w400,
+                        color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      weather.description,
+                      _currentWeather?.cityName ?? 'Your Location',
                       style: TextStyle(
-                        color: AppColors.textSecondary,
                         fontSize: 14,
+                        color: Colors.white.withOpacity(0.8),
                       ),
                     ),
                   ],
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '${weather.temperature.round()}°C',
-                      style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.infoColor,
-                      ),
-                    ),
-                    Text(
-                      'Feels like ${weather.feelsLike.round()}°C',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Icon(
+                    Icons.wb_cloudy_outlined,
+                    color: Colors.white,
+                    size: 40,
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildWeatherDetail(
-                    Icons.water_drop, 'Humidity', '${weather.humidity}%'),
-                _buildWeatherDetail(Icons.air, 'Wind',
-                    '${weather.windSpeed.toStringAsFixed(1)} km/h'),
-                _buildWeatherDetail(Icons.visibility, 'Visibility',
-                    '${(weather.visibility ?? 0) ~/ 1000} km'),
-              ],
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildWeatherDetail(IconData icon, String label, String value) {
-    return Column(
-      children: [
-        Icon(icon, color: AppColors.infoColor, size: 20),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildQuickActionsSection(AppLocalizations localizations) {
-    // Updated quick actions - Changed Weather to Insecticides
-    final quickActions = [
-      {
-        'icon': Icons.build, // Equipment/Tools icon
-        'title': 'Equipments',
-        'subtitle': 'Farming tools',
-        'color': AppColors.primaryColor,
-        'route': '/equipments',
-      },
-      {
-        'icon': Icons
-            .pest_control_rodent, // Changed from cloud to pest control icon
-        'title': 'Insecticides', // Changed from Weather to Insecticides
-        'subtitle': 'Pest control', // Changed from Forecast to Pest control
-        'color': AppColors.infoColor,
-        'route': '/insecticides',
-      },
-      {
-        'icon': Icons.eco, // Eco-friendly icon for fertilizers
-        'title': 'Fertilizers',
-        'subtitle': 'Nutrients',
-        'color': AppColors.successColor,
-        'route': '/fertilizers',
-      },
-      {
-        'icon': Icons.shield, // Protection icon for pesticides
-        'title': 'Pesticides',
-        'subtitle': 'Protection',
-        'color': AppColors.warningColor,
-        'route': '/pesticides',
-      },
-    ];
-
+  Widget _buildModernSmartToolsSection(AppLocalizations localizations) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          localizations.quickActions,
+          'Smart Farming Tools', // You can add this to localization files
           style: const TextStyle(
-            fontSize: 18,
+            fontSize: 24,
             fontWeight: FontWeight.bold,
+            color: Color(0xFF2E3A42),
           ),
         ),
-        const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: quickActions
-                .map((action) => Container(
-                      margin: const EdgeInsets.only(right: 12),
-                      child: _buildQuickActionCard(
-                        action['icon'] as IconData,
-                        action['title'] as String,
-                        action['subtitle'] as String,
-                        action['color'] as Color,
-                        () {
-                          // All actions now show coming soon dialog
-                          _showComingSoonDialog();
-                        },
-                      ),
-                    ))
-                .toList(),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildQuickActionCard(IconData icon, String title, String subtitle,
-      Color color, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 100,
-        height: 110,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.shadowColor.withOpacity(0.1),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
-            ),
-          ],
-          border: Border.all(
-            color: color.withOpacity(0.2),
-            width: 1,
-          ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: color, size: 20),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                height: 1.1,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 9,
-                color: AppColors.textSecondary,
-                height: 1.0,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFeaturesSection(AppLocalizations localizations) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Smart Farming Tools',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 30),
         GridView.count(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           crossAxisCount: 2,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
+          mainAxisSpacing: 16,
+          crossAxisSpacing: 16,
           childAspectRatio: 1.1,
           children: [
-            _buildFeatureCard(
-              Icons.psychology,
-              localizations.aiAssistant,
-              'Get expert advice',
-              AppColors.primaryColor,
+            _buildModernToolCard(
+              Icons.psychology_outlined,
+              localizations.aiAssistant, // Using localization
+              'Smart farming advice',
+              const Color(0xFF4CAF50),
               () => Navigator.pushNamed(context, '/crop-ai'),
             ),
-            _buildFeatureCard(
-              Icons.bug_report,
-              localizations.pestDetection,
-              'Identify & treat pests',
-              AppColors.warningColor,
+            _buildModernToolCard(
+              Icons.bug_report_outlined,
+              localizations.pestDetection, // Using localization
+              'Identify crop diseases',
+              const Color(0xFFFF7043),
               () => Navigator.pushNamed(context, '/pest-detection'),
             ),
-            _buildFeatureCard(
-              Icons.cloud, // Changed to cloud icon since we moved weather here
-              'Weather Info', // New weather feature card
-              'Weather updates',
-              AppColors.infoColor,
+            _buildModernToolCard(
+              Icons.eco_outlined,
+              'Crop Recommendation',
+              'Best crops for you',
+              const Color(0xFF66BB6A),
+              () => Navigator.pushNamed(context, '/crop-recommendation'),
+            ),
+            _buildModernToolCard(
+              Icons.cloud_outlined,
+              localizations.weather,
+              'Weather forecasts',
+              const Color(0xFF42A5F5),
               () => Navigator.pushNamed(context, '/weather'),
             ),
-            _buildFeatureCard(
-              Icons.water_drop,
-              localizations.irrigation,
+            _buildModernToolCard(
+              Icons.water_drop_outlined,
+              localizations.irrigation, // Using localization
               'Smart watering tips',
-              AppColors.infoColor,
-              () => _showComingSoonDialog(),
+              const Color(0xFF29B6F6),
+              () => Navigator.pushNamed(context, '/irrigation'),
+            ),
+            _buildModernToolCard(
+              Icons.terrain_outlined,
+              localizations.soilHealth,
+              'Monitor soil quality',
+              const Color(0xFF8D6E63),
+              () => Navigator.pushNamed(context, '/soil-health'),
             ),
           ],
         ),
@@ -589,104 +404,186 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildFeatureCard(IconData icon, String title, String subtitle,
-      Color color, VoidCallback onTap) {
+  Widget _buildModernToolCard(
+    IconData icon,
+    String title,
+    String subtitle,
+    Color color,
+    VoidCallback onTap,
+  ) {
     return GestureDetector(
       onTap: onTap,
-      child: Card(
-        elevation: 3,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: color.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: color, size: 28),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                subtitle,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: color.withOpacity(0.1),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+          border: Border.all(
+            color: color.withOpacity(0.1),
+            width: 1,
           ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(
+                icon,
+                color: color,
+                size: 34,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF2E3A42),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildQuickTipsSection(AppLocalizations localizations) {
+  Widget _buildModernEquipmentSection(AppLocalizations localizations) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Farming Tips',
-          style: TextStyle(
-            fontSize: 18,
+        Text(
+          'Farm Equipments', // You can add this to localization files
+          style: const TextStyle(
+            fontSize: 24,
             fontWeight: FontWeight.bold,
+            color: Color(0xFF2E3A42),
           ),
         ),
-        const SizedBox(height: 12),
-        Card(
-          elevation: 3,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.lightbulb,
-                        color: AppColors.warningColor, size: 20),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'Today\'s Tip',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Water your plants early in the morning to reduce evaporation and give them time to absorb nutrients before the heat of the day.',
-                  style: TextStyle(fontSize: 14, height: 1.4),
-                ),
-              ],
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            Expanded(
+              child: _buildModernEquipmentCard(
+                Icons.agriculture,
+                'Equipments',
+                const Color(0xFF4CAF50),
+                () => Navigator.pushNamed(context, '/equipment'),
+              ),
             ),
-          ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _buildModernEquipmentCard(
+                Icons.scatter_plot,
+                'Pesticides',
+                const Color(0xFFFF7043),
+                () => Navigator.pushNamed(context, '/pesticides'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: _buildModernEquipmentCard(
+                Icons.grass,
+                'Fertilizers',
+                const Color(0xFF66BB6A),
+                () => Navigator.pushNamed(context, '/fertizilers'),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _buildModernEquipmentCard(
+                Icons.pest_control,
+                'Insecticides',
+                const Color(0xFF29B6F6),
+                () => Navigator.pushNamed(context, '/insecticides'),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 
-  Widget _buildFeaturedSchemesSection(AppLocalizations localizations) {
+  Widget _buildModernEquipmentCard(
+    IconData icon,
+    String title,
+    Color color,
+    VoidCallback onTap,
+  ) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 120,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [color, color.withOpacity(0.8)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: color.withOpacity(0.3),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Icon(
+              icon,
+              color: Colors.white,
+              size: 32,
+            ),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildModernSchemesSection(AppLocalizations localizations) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -694,206 +591,144 @@ class _HomeScreenState extends State<HomeScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              localizations.featuredSchemes,
+              localizations.featuredSchemes, // Using localization
               style: const TextStyle(
-                fontSize: 18,
+                fontSize: 24,
                 fontWeight: FontWeight.bold,
+                color: Color(0xFF2E3A42),
               ),
             ),
-            TextButton(
+            TextButton.icon(
               onPressed: () =>
                   Navigator.pushNamed(context, '/government-schemes'),
-              child: const Text('View All'),
+              icon: const Icon(Icons.arrow_forward_ios, size: 16),
+              label: const Text('View All'),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF4CAF50),
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        if (_isLoadingSchemes)
-          _buildLoadingCard()
-        else if (_schemesError != null)
-          _buildErrorCard(
-              localizations.error, _schemesError!, _loadFeaturedSchemes)
-        else if (_featuredSchemes.isEmpty)
-          _buildEmptyCard('No schemes available')
-        else
-          Column(
-            children: _featuredSchemes
-                .take(3)
-                .map((scheme) => Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: _buildSchemeCard(scheme),
-                    ))
-                .toList(),
+        const SizedBox(height: 20),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _buildModernSchemeCard(
+                'PM-KISAN',
+                'Financial support for farmers',
+                const Color(0xFF4CAF50),
+                Icons.account_balance,
+                localizations,
+              ),
+              const SizedBox(width: 16),
+              _buildModernSchemeCard(
+                'Pradhan Mantri Krishi Sinchayee Yojana',
+                'Irrigation support scheme',
+                const Color(0xFF2196F3),
+                Icons.water_drop,
+                localizations,
+              ),
+              const SizedBox(width: 16),
+              _buildModernSchemeCard(
+                'Farm Loan Waiver',
+                'Agricultural loan relief',
+                const Color(0xFFFF9800),
+                Icons.money_off,
+                localizations,
+              ),
+            ],
           ),
+        ),
       ],
     );
   }
 
-  Widget _buildSchemeCard(GovernmentSchemeModel scheme) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: InkWell(
-        onTap: () => Navigator.pushNamed(context, '/government-schemes'),
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.account_balance,
-                      color: AppColors.primaryColor, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      scheme.title,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                scheme.description,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryColor.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      scheme.category,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: AppColors.primaryColor,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    Icons.arrow_forward_ios,
-                    size: 14,
-                    color: AppColors.textSecondary,
-                  ),
-                ],
-              ),
-            ],
+  Widget _buildModernSchemeCard(
+    String title,
+    String description,
+    Color color,
+    IconData icon,
+    AppLocalizations localizations,
+  ) {
+    return GestureDetector(
+      onTap: () => Navigator.pushNamed(context, '/government-schemes'),
+      child: Container(
+        width: 280,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: color.withOpacity(0.1),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+          border: Border.all(
+            color: color.withOpacity(0.1),
+            width: 1,
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildLoadingCard() {
-    return Container(
-      height: 100,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.shadowColor,
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: const Center(
-        child: CircularProgressIndicator(),
-      ),
-    );
-  }
-
-  Widget _buildErrorCard(String title, String message, VoidCallback onRetry) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.red.shade50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.red.shade200),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.error_outline, color: Colors.red.shade700, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                title,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.red.shade700,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: color.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(
+                    icon,
+                    color: color,
+                    size: 24,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            message,
-            style: TextStyle(fontSize: 12, color: Colors.red.shade600),
-          ),
-          const SizedBox(height: 8),
-          ElevatedButton.icon(
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh, size: 16),
-            label: const Text('Retry'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red.shade100,
-              foregroundColor: Colors.red.shade700,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              textStyle: const TextStyle(fontSize: 12),
+                const Spacer(),
+                Icon(
+                  Icons.arrow_forward_ios,
+                  color: Colors.grey.shade400,
+                  size: 16,
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmptyCard(String message) {
-    return Container(
-      height: 100,
-      decoration: BoxDecoration(
-        color: Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Center(
-        child: Text(
-          message,
-          style: TextStyle(color: AppColors.textSecondary),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF2E3A42),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              description,
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey.shade600,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
   void _showProfileMenu(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
+
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (context) => Container(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -905,80 +740,87 @@ class _HomeScreenState extends State<HomeScreen> {
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             const CircleAvatar(
-              radius: 30,
-              backgroundColor: Colors.green,
-              child: Icon(Icons.person, color: Colors.white, size: 30),
+              radius: 32,
+              backgroundColor: Color(0xFF4CAF50),
+              child: Icon(Icons.person, color: Colors.white, size: 32),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Farmer Profile',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              localizations.profile, // Using localization
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
-              'Welcome to CropAdvisor',
-              style: TextStyle(color: AppColors.textSecondary),
+              localizations.welcomeMessage, // Using localization
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
             ),
-            const SizedBox(height: 20),
-            ListTile(
-              leading: const Icon(Icons.settings),
-              title: const Text('Settings'),
-              onTap: () => Navigator.pop(context),
-            ),
-            ListTile(
-              leading: const Icon(Icons.help),
-              title: const Text('Help & Support'),
-              onTap: () => Navigator.pop(context),
-            ),
-            ListTile(
-              leading: const Icon(Icons.info),
-              title: const Text('About'),
-              onTap: () => Navigator.pop(context),
-            ),
+            const SizedBox(height: 24),
+            _buildProfileMenuItem(
+                Icons.settings_outlined, localizations.settings, localizations),
+            _buildProfileMenuItem(
+                Icons.help_outline, 'Help & Support', localizations),
+            _buildProfileMenuItem(Icons.info_outline, 'About', localizations),
+            const SizedBox(height: 16),
           ],
         ),
       ),
     );
   }
 
-  void _showComingSoonDialog() {
+  Widget _buildProfileMenuItem(
+      IconData icon, String title, AppLocalizations localizations) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: const Color(0xFF4CAF50).withOpacity(0.1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, size: 20, color: const Color(0xFF4CAF50)),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+        ),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+        onTap: () => Navigator.pop(context),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+
+  void _showComingSoonDialog(AppLocalizations localizations) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
           children: [
-            Icon(Icons.construction, color: AppColors.warningColor),
-            const SizedBox(width: 8),
-            const Text('Coming Soon'),
+            Icon(Icons.rocket_launch_outlined,
+                color: Color(0xFF4CAF50), size: 24),
+            SizedBox(width: 12),
+            Text('Coming Soon!', style: TextStyle(fontSize: 18)),
           ],
         ),
         content: const Text(
-          'This feature is under development and will be available in the next update.\n\nWe\'re working hard to bring you the best farming tools and resources!',
+          'This amazing feature is under development and will be available in the next update.\n\nStay tuned for exciting farming tools!',
+          style: TextStyle(fontSize: 14, height: 1.5),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(
-              'Got it!',
-              style: TextStyle(color: AppColors.primaryColor),
+            child: const Text(
+              'Awesome!',
+              style: TextStyle(
+                  color: Color(0xFF4CAF50), fontWeight: FontWeight.w600),
             ),
           ),
         ],
       ),
     );
-  }
-
-  String _getGreeting() {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good Morning';
-    if (hour < 17) return 'Good Afternoon';
-    return 'Good Evening';
-  }
-
-  String _getWelcomeSubtext(AppLocalizations localizations) {
-    return 'Get expert farming advice, weather updates, and government scheme information all in one place.';
   }
 }

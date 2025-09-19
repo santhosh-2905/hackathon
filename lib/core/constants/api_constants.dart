@@ -2,7 +2,7 @@ class ApiConstants {
   // OpenAI Configuration with your API key
   static const String openAIApiKey = String.fromEnvironment('OPENAI_API_KEY',
       defaultValue:
-          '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');
+          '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');
   static const String openAIBaseUrl = 'https://api.openai.com/v1';
   static const String openAIChatCompletionsEndpoint = '/chat/completions';
   static const String openAIModel = 'gpt-3.5-turbo';

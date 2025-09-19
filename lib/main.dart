@@ -1,3 +1,4 @@
+import 'features/equipment/equipment_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -7,24 +8,27 @@ import 'core/services/weather_service.dart';
 import 'core/services/government_schemes_service.dart';
 import 'core/services/language_service.dart';
 import 'core/utils/app_colors.dart';
+import 'features/fertilizers/fertilizers_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/crop_ai/crop_ai_screen.dart';
+import 'features/insecticides/insecticides_screen.dart';
+import 'features/irrigation/irrigation_screen.dart';
 import 'features/pest_detection/pest_detection_screen.dart';
 import 'features/crop_recommendation/crop_recommendation_screen.dart';
+import 'features/pesticides/pesticides_screen.dart';
 import 'features/weather/weather_screen.dart';
 import 'features/government_schemes/government_schemes_screen.dart';
 import 'l10n/app_localizations.dart';
+import 'features/soil_health/soil_health_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Set preferred orientations to portrait only
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
 
-  // Set system UI overlay style for better appearance
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -81,7 +85,7 @@ class _MyAppState extends State<MyApp> {
       title: 'CropAdvisor',
       debugShowCheckedModeBanner: false,
 
-      // Localization
+      // Localization - CRITICAL: This must be set for language changes to work
       locale: _locale,
       localizationsDelegates: const [
         AppLocalizations.delegate,
@@ -91,7 +95,6 @@ class _MyAppState extends State<MyApp> {
       ],
       supportedLocales: LanguageService.supportedLocales,
 
-      // Theme (same as before)
       theme: ThemeData(
         primarySwatch: AppColors.primarySwatch,
         primaryColor: AppColors.primaryColor,
@@ -101,12 +104,10 @@ class _MyAppState extends State<MyApp> {
         ),
         useMaterial3: true,
         fontFamily: 'Poppins',
-        // ... rest of your theme configuration
       ),
 
       home: MainNavigationScreen(onLanguageChanged: _changeLanguage),
 
-      // Routes
       routes: {
         '/home': (context) => const HomeScreen(),
         '/crop-ai': (context) => const CropAIScreen(),
@@ -114,6 +115,12 @@ class _MyAppState extends State<MyApp> {
         '/crop-recommendation': (context) => const CropRecommendationScreen(),
         '/weather': (context) => const WeatherScreen(),
         '/government-schemes': (context) => const GovernmentSchemesScreen(),
+        '/soil-health': (context) => const SoilHealthScreen(),
+        '/irrigation': (context) => const IrrigationScreen(),
+        '/equipment': (context) => const EquipmentScreen(),
+        '/pesticides': (context) => const PesticidesScreen(),
+        '/fertizilers': (context) => const FertilizersScreen(),
+        '/insecticides': (context) => const InsecticidesScreen(),
       },
     );
   }
@@ -148,7 +155,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   List<Widget> get _screens => [
-        HomeScreen(onLanguageChanged: widget.onLanguageChanged),
+        HomeScreen(
+            onLanguageChanged: widget.onLanguageChanged), // Pass the callback
         const CropAIScreen(),
         const PestDetectionScreen(),
         const WeatherScreen(),
